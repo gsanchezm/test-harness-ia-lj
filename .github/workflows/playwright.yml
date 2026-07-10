@@ -1,0 +1,80 @@
+name: playwright
+
+# CI del harness externo. El codigo del harness vive en el subdirectorio harness/,
+# por eso los pasos corren con working-directory: harness.
+# BASE_URL/API_URL son publicas (no secretas): salen de Variables del repo con fallback.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CI: true
+  BASE_URL: ${{ vars.BASE_URL || 'https://omnipizza-frontend.onrender.com' }}
+  API_URL: ${{ vars.API_URL || 'https://omnipizza-backend.onrender.com' }}
+  HEADLESS: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: harness
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Version de pnpm fijada explicitamente (no hay package.json en la raiz del repo).
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: harness/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      # El SUT corre en el free tier de render.com y hace cold-start (~30-50s).
+      - name: Warm up SUT (render.com cold start)
+        run: |
+          echo "Warming backend at $API_URL ..."
+          for i in $(seq 1 20); do
+            if curl -fsS --max-time 25 "$API_URL/health" >/dev/null; then
+              echo "Backend is up."; break
+            fi
+            echo "  attempt $i: backend not ready, waiting..."; sleep 8
+          done
+          echo "Warming frontend at $BASE_URL ..."
+          curl -fsS --max-time 25 "$BASE_URL" >/dev/null || echo "  frontend warm (best-effort) done"
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Smoke tests
+        run: pnpm test:smoke
+
+      - name: API tests
+        run: pnpm test:api
+
+      - name: UI tests
+        run: pnpm test:ui
+
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: harness/playwright-report/
+          retention-days: 7

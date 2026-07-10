@@ -1,0 +1,27 @@
+# Dependencies
+**/node_modules/
+
+# Environment and secrets (keep .env.example)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Playwright output (generated reports/artifacts, never commit)
+**/test-results/
+**/playwright-report/
+**/blob-report/
+**/playwright/.cache/
+**/.playwright-mcp/
+
+# Build output
+**/dist/
+
+# Local Claude Code settings (personal, machine-specific)
+**/.claude/settings.local.json
+
+# Logs
+*.log
+
+# OS and editor cruft
+.DS_Store
+Thumbs.db

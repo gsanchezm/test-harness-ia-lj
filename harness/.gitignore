@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build output
+/dist/
+
+# Playwright output (generated reports, never commit)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+# Playwright MCP exploration artifacts (snapshots/screenshots from discovery)
+/.playwright-mcp/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# OS and editor cruft
+.DS_Store
+Thumbs.db
